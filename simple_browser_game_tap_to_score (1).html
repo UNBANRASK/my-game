@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pro Battle Game</title>
+<style>
+body{margin:0;background:#0f172a;color:white;font-family:Arial;display:flex;justify-content:center;align-items:center;height:100vh}
+#menu,#gameUI,#login{position:absolute;text-align:center}
+canvas{background:#0b1020;border-radius:12px}
+button{margin:10px;padding:10px 20px;border:none;border-radius:10px;font-size:16px;cursor:pointer}
+.hidden{display:none}
+</style>
+</head>
+<body>
+
+<div id="login">
+<h2>🔐 Login</h2>
+<input id="username" placeholder="Enter username"><br>
+<button onclick="login()">Start</button>
+</div>
+
+<div id="menu" class="hidden">
+<h1>🎮 Battle Royale</h1>
+<button onclick="startGame()">Play</button>
+<button onclick="openShop()">Shop</button>
+</div>
+
+<div id="gameUI" class="hidden">
+<p>User: <span id="user"></span> | Coins: <span id="coins">0</span></p>
+<canvas id="game" width="900" height="600"></canvas>
+<button onclick="backToMenu()">Back</button>
+</div>
+
+<div id="shop" class="hidden">
+<h2>🛒 Shop</h2>
+<button onclick="buyUpgrade()">Faster Shooting (10 coins)</button>
+<button onclick="buySkin()">Skin (15 coins)</button>
+<button onclick="closeShop()">Back</button>
+</div>
+
+<audio id="shootSound" src="shoot.mp3"></audio>
+<audio id="hitSound" src="hit.mp3"></audio>
+
+<script>
+let loginDiv=document.getElementById("login");
+let menu=document.getElementById("menu");
+let gameUI=document.getElementById("gameUI");
+let shop=document.getElementById("shop");
+
+let currentUser="";
+
+function login(){
+currentUser=document.getElementById("username").value || "Player";
+document.getElementById("user").textContent=currentUser;
+loginDiv.classList.add("hidden");
+menu.classList.remove("hidden");
+}
+
+function startGame(){menu.classList.add("hidden");gameUI.classList.remove("hidden");}
+function backToMenu(){gameUI.classList.add("hidden");menu.classList.remove("hidden");}
+function openShop(){menu.classList.add("hidden");shop.classList.remove("hidden");}
+function closeShop(){shop.classList.add("hidden");menu.classList.remove("hidden");}
+
+const c=document.getElementById("game");
+const ctx=c.getContext("2d");
+
+let player={x:450,y:300,size:15,speed:3,hp:100,fireRate:15,color:"lime"};
+let bullets=[],enemies=[];
+let keys={},score=0,coins=0;
+let mouse={x:0,y:0};
+let shootCooldown=0;
+
+const shootSound=document.getElementById("shootSound");
+const hitSound=document.getElementById("hitSound");
+
+document.addEventListener("keydown",e=>keys[e.key.toLowerCase()]=true);
+document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+c.addEventListener("mousemove",e=>{
+const r=c.getBoundingClientRect();
+mouse.x=e.clientX-r.left;
+mouse.y=e.clientY-r.top;
+});
+
+c.addEventListener("click",()=>shoot());
+
+function shoot(){
+if(shootCooldown>0) return;
+const a=Math.atan2(mouse.y-player.y,mouse.x-player.x);
+bullets.push({x:player.x,y:player.y,dx:Math.cos(a)*7,dy:Math.sin(a)*7});
+shootCooldown=player.fireRate;
+shootSound.currentTime=0;shootSound.play();
+}
+
+function spawnEnemy(){
+enemies.push({x:Math.random()*900,y:Math.random()*600,size:15,speed:1.5,hp:2});
+}
+setInterval(spawnEnemy,1200);
+
+function buyUpgrade(){if(coins>=10){coins-=10;player.fireRate=Math.max(5,player.fireRate-2);updateUI();}}
+function buySkin(){if(coins>=15){coins-=15;player.color=player.color==="lime"?"cyan":"lime";updateUI();}}
+
+function updateUI(){document.getElementById("coins").textContent=coins;}
+
+function update(){
+if(keys.w) player.y-=player.speed;
+if(keys.s) player.y+=player.speed;
+if(keys.a) player.x-=player.speed;
+if(keys.d) player.x+=player.speed;
+
+if(shootCooldown>0) shootCooldown--;
+
+bullets.forEach(b=>{b.x+=b.dx;b.y+=b.dy});
+
+ enemies.forEach((e,ei)=>{
+let a=Math.atan2(player.y-e.y,player.x-e.x);
+e.x+=Math.cos(a)*e.speed;
+e.y+=Math.sin(a)*e.speed;
+
+bullets.forEach((b,bi)=>{
+if(Math.hypot(e.x-b.x,e.y-b.y)<15){
+e.hp--;bullets.splice(bi,1);
+hitSound.currentTime=0;hitSound.play();
+if(e.hp<=0){enemies.splice(ei,1);score++;coins++;updateUI();}
+}
+});
+
+if(Math.hypot(e.x-player.x,e.y-player.y)<15){
+player.hp--;
+if(player.hp<=0){alert("Game Over");location.reload();}
+}
+});
+}
+
+function draw(){
+ctx.clearRect(0,0,900,600);
+
+ctx.fillStyle=player.color;
+ctx.beginPath();ctx.arc(player.x,player.y,player.size,0,Math.PI*2);ctx.fill();
+
+ctx.fillStyle="yellow";
+bullets.forEach(b=>ctx.fillRect(b.x,b.y,4,4));
+
+ctx.fillStyle="red";
+enemies.forEach(e=>{ctx.beginPath();ctx.arc(e.x,e.y,e.size,0,Math.PI*2);ctx.fill();});
+}
+
+function loop(){update();draw();requestAnimationFrame(loop);} 
+loop();
+</script>
+</body>
+</html>
